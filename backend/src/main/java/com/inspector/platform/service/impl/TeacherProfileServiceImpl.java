@@ -53,6 +53,8 @@ public class TeacherProfileServiceImpl implements TeacherProfileService {
                 .user(user)
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
+                .phone(request.getPhone())
+                .language(request.getLanguage())
                 .subject(request.getSubject())
                 .delegation(delegation)
                 .dependency(dependency)
@@ -93,6 +95,8 @@ public class TeacherProfileServiceImpl implements TeacherProfileService {
 
         profile.setFirstName(request.getFirstName());
         profile.setLastName(request.getLastName());
+        profile.setPhone(request.getPhone());
+        profile.setLanguage(request.getLanguage());
         profile.setSubject(request.getSubject());
         profile.setDelegation(delegation);
         profile.setDependency(dependency);
@@ -107,6 +111,9 @@ public class TeacherProfileServiceImpl implements TeacherProfileService {
                 .id(profile.getId())
                 .firstName(profile.getFirstName())
                 .lastName(profile.getLastName())
+                .phone(profile.getPhone())
+                .language(profile.getLanguage())
+                .profileImageUrl(profile.getUser().getProfileImageUrl())
                 .serialCode(profile.getUser().getSerialCode())
                 .subject(profile.getSubject())
                 .delegation(new ReferenceDto(profile.getDelegation().getId(), profile.getDelegation().getName()))

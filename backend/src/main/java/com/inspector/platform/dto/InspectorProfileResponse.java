@@ -24,6 +24,7 @@ public class InspectorProfileResponse {
     private SchoolLevel schoolLevel;
     private String phone;
     private String language;
+    private String profileImageUrl;
 
     private ReferenceDto delegation;
     private ReferenceDto dependency;

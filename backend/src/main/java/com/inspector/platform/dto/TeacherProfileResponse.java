@@ -15,6 +15,9 @@ public class TeacherProfileResponse {
     private Long id;
     private String firstName;
     private String lastName;
+    private String phone;
+    private String language;
+    private String profileImageUrl;
     private String serialCode;
     private Subject subject;
     

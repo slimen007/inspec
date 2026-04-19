@@ -9,6 +9,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -104,7 +106,9 @@ public class TunisianDataInitializer implements CommandLineRunner {
                     .password(passwordEncoder.encode("Password123!"))
                     .role(Role.ADMIN)
                     .serialCode("ADM001")
+                    .enabled(true)
                     .profileCompleted(true)
+                    .verifiedAt(LocalDateTime.now())
                     .build());
         }
 
@@ -115,7 +119,9 @@ public class TunisianDataInitializer implements CommandLineRunner {
                     .password(passwordEncoder.encode("Password123!"))
                     .role(Role.TEACHER)
                     .serialCode("TEA456")
+                    .enabled(true)
                     .profileCompleted(true)
+                    .verifiedAt(LocalDateTime.now())
                     .build());
             
             Delegation tunis1 = delegationRepository.findAll().stream().filter(d -> d.getName().equals("Tunis 1")).findFirst().orElseThrow();
@@ -146,7 +152,9 @@ public class TunisianDataInitializer implements CommandLineRunner {
                     .password(passwordEncoder.encode("Password123!"))
                     .role(Role.INSPECTOR)
                     .serialCode("INS123")
+                    .enabled(true)
                     .profileCompleted(true)
+                    .verifiedAt(LocalDateTime.now())
                     .build());
 
             Delegation tunis1 = delegationRepository.findAll().stream().filter(d -> d.getName().equals("Tunis 1")).findFirst().orElseThrow();

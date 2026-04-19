@@ -83,6 +83,7 @@ public class AuthServiceImpl implements AuthService {
                     .role(user.getRole())
                     .userId(user.getId())
                     .profileCompleted(user.isProfileCompleted())
+                    .profileImageUrl(user.getProfileImageUrl())
                     .build();
 
         } catch (DisabledException e) {

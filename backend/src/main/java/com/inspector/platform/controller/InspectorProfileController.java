@@ -7,6 +7,7 @@ import com.inspector.platform.dto.InspectorProfileResponse;
 import com.inspector.platform.dto.ReferenceDto;
 import com.inspector.platform.dto.TeacherDto;
 import com.inspector.platform.service.InspectorProfileService;
+import com.inspector.platform.service.FileStorageService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import com.inspector.platform.entity.User;
 import com.inspector.platform.repository.UserRepository;
 
@@ -27,6 +29,7 @@ public class InspectorProfileController {
 
     private final InspectorProfileService profileService;
     private final UserRepository userRepository;
+    private final FileStorageService fileStorageService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<InspectorProfileResponse>> completeProfile(
@@ -59,6 +62,25 @@ public class InspectorProfileController {
         InspectorProfileResponse response = profileService.updateProfile(userId, request);
         
         return ResponseEntity.ok(ApiResponse.ok("Profile updated successfully", response));
+    }
+
+    @PostMapping("/photo")
+    public ResponseEntity<ApiResponse<Map<String, String>>> uploadPhoto(
+            Authentication authentication,
+            @RequestParam("file") MultipartFile file) {
+
+        Long userId = extractUserId(authentication);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found: " + userId));
+
+        String storedFileName = fileStorageService.storeFile(file, "profiles");
+        String profileImageUrl = fileStorageService.getPublicUrl("profiles", storedFileName);
+        user.setProfileImageUrl(profileImageUrl);
+        userRepository.save(user);
+
+        return ResponseEntity.ok(ApiResponse.ok("Profile photo uploaded successfully", Map.of(
+                "profileImageUrl", profileImageUrl
+        )));
     }
     
     @GetMapping("/my-teachers")

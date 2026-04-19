@@ -44,7 +44,23 @@ export default function ProtectedRoute({ allowRoles, children }) {
         <div className="nav-brand">Inspector Platform</div>
         <div className="nav-actions">
           <Link to={getDashboardPath(user.role)} style={{ fontSize: '0.85rem', marginRight: '1rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>Go to Dashboard</Link>
-          <Link to="/profile/setup" style={{ fontSize: '0.85rem', marginRight: '0.5rem' }}>My Profile</Link>
+          {user.role !== "ADMIN" ? (
+            <Link to="/profile/setup" style={{ fontSize: '0.85rem', marginRight: '0.5rem' }}>My Profile</Link>
+          ) : null}
+          {user.profileImageUrl ? (
+            <img
+              src={`http://localhost:8081${user.profileImageUrl}`}
+              alt="Profile"
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                objectFit: 'cover',
+                marginRight: '0.5rem',
+                border: '1px solid var(--border-subtle)'
+              }}
+            />
+          ) : null}
           <span className="user-email">{user.email}</span>
           <button onClick={handleLogout} className="logout-btn">Logout</button>
         </div>

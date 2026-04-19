@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import messagesApi from "../api/messages";
 import { Link } from "react-router-dom";
+import { getUser } from "../auth/session";
 
 export default function Messenger() {
+  const currentUser = getUser();
   const [conversations, setConversations] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [activeTab, setActiveTab] = useState("chats"); // "chats" or "contacts"
@@ -13,6 +15,7 @@ export default function Messenger() {
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [inspectedImage, setInspectedImage] = useState(null);
+  const [error, setError] = useState("");
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -37,9 +40,27 @@ export default function Messenger() {
   const loadConversations = async () => {
     try {
       const res = await messagesApi.getConversations();
-      setConversations(res.data?.data || []);
+      const nextConversations = res.data?.data || [];
+      setConversations(nextConversations);
+
+      if (selectedConversation) {
+        const refreshedConversation = nextConversations.find(
+          (conversation) =>
+            conversation.id === selectedConversation.id ||
+            conversation.otherUserId === selectedConversation.otherUserId
+        );
+
+        if (refreshedConversation) {
+          setSelectedConversation(refreshedConversation);
+
+          if (selectedConversation.temp && refreshedConversation.id) {
+            loadMessages(refreshedConversation.id);
+          }
+        }
+      }
     } catch (err) {
       console.error("Failed to load conversations", err);
+      setError("Unable to load conversations right now.");
     }
   };
 
@@ -49,6 +70,7 @@ export default function Messenger() {
       setContacts(res.data?.data || []);
     } catch (err) {
       console.error("Failed to load contacts", err);
+      setError("Unable to load contacts right now.");
     }
   };
 
@@ -58,10 +80,12 @@ export default function Messenger() {
       setMessages(res.data?.data || []);
     } catch (err) {
       console.error("Failed to load messages", err);
+      setError("Unable to load messages for this conversation.");
     }
   };
 
   const selectConversation = (conv) => {
+    setError("");
     setSelectedConversation(conv);
     loadMessages(conv.id);
   };
@@ -84,8 +108,10 @@ export default function Messenger() {
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!newMessage.trim()) return;
+    if (!newMessage.trim() || !selectedConversation || loading) return;
 
+    setLoading(true);
+    setError("");
     try {
       const recipientId = selectedConversation.otherUserId;
       const res = await messagesApi.sendMessage(recipientId, newMessage);
@@ -93,14 +119,17 @@ export default function Messenger() {
       const sentMsg = res.data?.data;
       if (selectedConversation.temp) {
           await loadConversations();
-          // We'll find the new conv ID after reload
+      } else {
+          setMessages((prevMessages) => [...prevMessages, sentMsg]);
       }
-      
-      setMessages([...messages, sentMsg]);
+
       setNewMessage("");
-      loadConversations();
+      await loadConversations();
     } catch (err) {
       console.error("Failed to send message", err);
+      setError("Unable to send the message. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -109,19 +138,27 @@ export default function Messenger() {
     if (!file) return;
 
     setUploading(true);
+    setError("");
     try {
         const uploadRes = await messagesApi.uploadFile(file);
         const { fileUrl, fileName, fileType } = uploadRes.data.data;
         
         const recipientId = selectedConversation.otherUserId;
         const msgRes = await messagesApi.sendMessage(recipientId, "", fileUrl, fileName, fileType);
-        
-        setMessages([...messages, msgRes.data.data]);
-        loadConversations();
+
+        if (selectedConversation.temp) {
+          await loadConversations();
+        } else {
+          setMessages((prevMessages) => [...prevMessages, msgRes.data.data]);
+        }
+
+        await loadConversations();
     } catch (err) {
         console.error("Upload failed", err);
+        setError("Unable to upload the file right now.");
     } finally {
         setUploading(false);
+        e.target.value = "";
     }
   };
 
@@ -158,6 +195,7 @@ export default function Messenger() {
         </header>
 
         <div className="inbox-list">
+          {error ? <div className="empty-state">{error}</div> : null}
           {activeTab === "chats" ? (
             filteredConversations.length > 0 ? (
                 filteredConversations.map(c => (
@@ -225,7 +263,7 @@ export default function Messenger() {
               </div>
 
               {messages.map((m, index) => {
-                const isOwn = m.senderId !== selectedConversation.otherUserId;
+                const isOwn = m.senderId === currentUser?.id;
                 const prevMsg = messages[index - 1];
                 const isGroupStart = !prevMsg || prevMsg.senderId !== m.senderId;
                 
@@ -280,8 +318,9 @@ export default function Messenger() {
                   placeholder="Aa" 
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
+                  disabled={loading || uploading}
                 />
-                <button type="submit" className="send-icon" disabled={!newMessage.trim()}>
+                <button type="submit" className="send-icon" disabled={!newMessage.trim() || loading || uploading}>
                   {newMessage.trim() ? "🚀" : "👍"}
                 </button>
               </form>

@@ -8,8 +8,10 @@ export default function ProfileSetup() {
   const user = getUser();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [profileImageUrl, setProfileImageUrl] = useState(user?.profileImageUrl || "");
 
   // Form State
   const [formData, setFormData] = useState({
@@ -39,6 +41,11 @@ export default function ProfileSetup() {
   useEffect(() => {
     if (!user) {
       navigate("/login");
+      return;
+    }
+
+    if (!["INSPECTOR", "TEACHER"].includes(user.role)) {
+      navigate(user.role === "ADMIN" ? "/admin" : "/forbidden", { replace: true });
       return;
     }
 
@@ -82,8 +89,16 @@ export default function ProfileSetup() {
             etablissementId: p.etablissement?.id || "",
             etablissementIds: p.etablissements?.map(e => e.id) || [],
           });
+          setProfileImageUrl(p.profileImageUrl || "");
         } catch (err) {
           console.error("Error loading profile:", err);
+          if (err?.response?.status === 404) {
+            updateStoredUser({ profileCompleted: false, profileImageUrl: "" });
+            setProfileImageUrl("");
+            setError("Your saved profile was not found on the server. Please complete it again.");
+          } else {
+            setError("Failed to load your profile.");
+          }
         }
       }
     }
@@ -116,6 +131,10 @@ export default function ProfileSetup() {
     if (formData.dependencyId) {
       async function loadEtablissements() {
         try {
+          if (user.role === "INSPECTOR" && !formData.schoolLevel) {
+            setEtablissements([]);
+            return;
+          }
           const res = await profileApi.getEtablissements(
             formData.dependencyId, 
             user.role === "INSPECTOR" ? formData.schoolLevel : ""
@@ -131,7 +150,43 @@ export default function ProfileSetup() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    setError("");
+    setFormData((prev) => {
+      if (name === "delegationId") {
+        setDependencies([]);
+        setDepartments([]);
+        setEtablissements([]);
+        return {
+          ...prev,
+          delegationId: value,
+          dependencyId: "",
+          departmentId: "",
+          etablissementId: "",
+          etablissementIds: [],
+        };
+      }
+
+      if (name === "dependencyId") {
+        setEtablissements([]);
+        return {
+          ...prev,
+          dependencyId: value,
+          etablissementId: "",
+          etablissementIds: [],
+        };
+      }
+
+      if (name === "schoolLevel") {
+        setEtablissements([]);
+        return {
+          ...prev,
+          schoolLevel: value,
+          etablissementIds: [],
+        };
+      }
+
+      return { ...prev, [name]: value };
+    });
   };
 
   const handleMultiSelect = (id) => {
@@ -145,7 +200,51 @@ export default function ProfileSetup() {
     });
   };
 
-  const nextStep = () => setStep((s) => s + 1);
+  const updateStoredUser = (patch) => {
+    const updatedUser = { ...user, ...patch };
+    saveSession({ token: localStorage.getItem("token"), user: updatedUser });
+    return updatedUser;
+  };
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setPhotoUploading(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const res = user.role === "INSPECTOR"
+        ? await profileApi.uploadInspectorPhoto(file)
+        : await profileApi.uploadTeacherPhoto(file);
+
+      const nextImageUrl = res.data?.data?.profileImageUrl || "";
+      setProfileImageUrl(nextImageUrl);
+      updateStoredUser({ profileImageUrl: nextImageUrl });
+      setSuccess("Profile photo updated successfully.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to upload profile photo.");
+    } finally {
+      setPhotoUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const nextStep = () => {
+    if (step === 1 && !isStep1Valid) {
+      setError("Please complete your personal information before continuing.");
+      return;
+    }
+
+    if (step === 2 && !isStep2Valid) {
+      setError("Please complete all professional fields before opening school jurisdictions.");
+      return;
+    }
+
+    setError("");
+    setStep((s) => s + 1);
+  };
   const prevStep = () => setStep((s) => s - 1);
 
   const handleSubmit = async (e) => {
@@ -156,11 +255,11 @@ export default function ProfileSetup() {
     try {
       let res;
       if (user.role === "INSPECTOR") {
-        res = user.profileCompleted 
+        user.profileCompleted 
           ? await profileApi.updateInspectorProfile(formData)
           : await profileApi.completeInspectorProfile(formData);
       } else {
-        res = user.profileCompleted
+        user.profileCompleted
           ? await profileApi.updateTeacherProfile(formData)
           : await profileApi.completeTeacherProfile(formData);
       }
@@ -168,14 +267,13 @@ export default function ProfileSetup() {
       setSuccess("Profile saved successfully! Redirecting...");
       
       // Update local storage user state
-      const updatedUser = { ...user, profileCompleted: true };
-      localStorage.setItem("user", JSON.stringify(updatedUser));
+      updateStoredUser({ profileCompleted: true, profileImageUrl });
 
       setTimeout(() => {
         navigate(user.role === "INSPECTOR" ? "/inspector" : "/teacher");
       }, 2000);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to complete profile.");
+      setError(err.response?.data?.message || "Failed to save profile.");
     } finally {
       setLoading(false);
     }
@@ -191,8 +289,52 @@ export default function ProfileSetup() {
     <div className="auth-page">
       <div className="auth-card" style={{ maxWidth: "600px" }}>
         <header style={{ marginBottom: "2rem", textAlign: "center" }}>
-          <h1 style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>Complete Your Profile</h1>
-          <p className="muted">Initial setup to personalize your workspace</p>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.75rem", marginBottom: "1rem" }}>
+            {profileImageUrl ? (
+              <img
+                src={`http://localhost:8081${profileImageUrl}`}
+                alt="Profile"
+                style={{
+                  width: "96px",
+                  height: "96px",
+                  borderRadius: "50%",
+                  objectFit: "cover",
+                  border: "3px solid var(--border-subtle)",
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: "96px",
+                  height: "96px",
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "var(--primary-soft)",
+                  color: "var(--primary)",
+                  fontSize: "2rem",
+                  fontWeight: 700,
+                }}
+              >
+                {(formData.firstName || user?.email || "?").charAt(0).toUpperCase()}
+              </div>
+            )}
+            <label style={{ cursor: photoUploading ? "wait" : "pointer" }}>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                style={{ display: "none" }}
+                disabled={photoUploading}
+              />
+              <span className="secondary-action-btn" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                {photoUploading ? "Uploading photo..." : "Upload profile photo"}
+              </span>
+            </label>
+          </div>
+          <h1 style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>{user?.profileCompleted ? "Manage Your Profile" : "Complete Your Profile"}</h1>
+          <p className="muted">{user?.profileCompleted ? "Update your profile information and assignments." : "Initial setup to personalize your workspace"}</p>
           
           <div style={{ display: "flex", justifyContent: "center", gap: "0.5rem", marginTop: "1rem" }}>
             {[1, 2, user.role === "INSPECTOR" ? 3 : null].filter(Boolean).map((s) => (
@@ -331,10 +473,17 @@ export default function ProfileSetup() {
             <div className="wizard-step">
               <h3 style={{ marginBottom: "0.5rem" }}>Step 3: School Jurisdictions</h3>
               <p className="muted" style={{ marginBottom: "1.5rem" }}>Select the schools you are responsible for monitoring.</p>
+              <p className="muted" style={{ marginBottom: "1rem" }}>
+                Selected schools: <strong>{formData.etablissementIds.length}</strong>
+              </p>
               
               <div style={{ maxHeight: "300px", overflowY: "auto", display: "grid", gap: "0.5rem", padding: "0.5rem", border: "1px solid var(--border-subtle)", borderRadius: "12px" }}>
                 {etablissements.length === 0 ? (
-                  <p style={{ textAlign: "center", padding: "2rem", color: "var(--text-muted)" }}>Select a dependency in step 2 to see schools.</p>
+                  <p style={{ textAlign: "center", padding: "2rem", color: "var(--text-muted)" }}>
+                    {formData.dependencyId && formData.schoolLevel
+                      ? "No schools match the selected dependency and school level."
+                      : "Complete delegation, dependency, and school level in step 2 to load schools."}
+                  </p>
                 ) : (
                   etablissements.map(e => (
                     <div 
@@ -366,7 +515,7 @@ export default function ProfileSetup() {
               <div className="form-actions" style={{ marginTop: "2rem" }}>
                 <button type="button" className="secondary-action-btn" onClick={prevStep}>Back</button>
                 <button type="button" onClick={handleSubmit} disabled={!isStep3Valid || loading} style={{ flex: 1 }}>
-                  {loading ? "Finalizing..." : "Complete Setup"}
+                  {loading ? "Finalizing..." : user.profileCompleted ? "Save Profile" : "Complete Setup"}
                 </button>
               </div>
             </div>

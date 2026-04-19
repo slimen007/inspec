@@ -40,6 +40,9 @@ public class User {
     @Builder.Default
     private boolean profileCompleted = false;
 
+    @Column(length = 255)
+    private String profileImageUrl;
+
     @Column(nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();

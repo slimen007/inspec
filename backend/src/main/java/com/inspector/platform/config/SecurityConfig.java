@@ -61,10 +61,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         .requestMatchers("/api/inspector/profile").hasRole("INSPECTOR")
+                        .requestMatchers("/api/inspector/profile/photo").hasRole("INSPECTOR")
                         .requestMatchers("/api/inspector/activities/**").hasRole("INSPECTOR")
                         .requestMatchers("/api/inspector/reports/**").hasRole("INSPECTOR")
                         .requestMatchers("/api/inspector/analytics/**").hasRole("INSPECTOR")
                         .requestMatchers("/api/teacher/profile").hasRole("TEACHER")
+                        .requestMatchers("/api/teacher/profile/photo").hasRole("TEACHER")
                         .requestMatchers("/api/dashboard/inspector").hasRole("INSPECTOR")
                         .requestMatchers("/api/dashboard/teacher").hasRole("TEACHER")
                         .requestMatchers("/api/dashboard/responsible").hasRole("PEDAGOGICAL_RESPONSIBLE")

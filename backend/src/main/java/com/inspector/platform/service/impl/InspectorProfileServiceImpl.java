@@ -219,6 +219,7 @@ public class InspectorProfileServiceImpl implements InspectorProfileService {
                 .schoolLevel(profile.getSchoolLevel())
                 .phone(profile.getPhone())
                 .language(profile.getLanguage())
+                .profileImageUrl(profile.getUser().getProfileImageUrl())
                 .delegation(new ReferenceDto(profile.getDelegation().getId(), profile.getDelegation().getName()))
                 .dependency(new ReferenceDto(profile.getDependency().getId(), profile.getDependency().getName()))
                 .department(new ReferenceDto(profile.getDepartment().getId(), profile.getDepartment().getName()))

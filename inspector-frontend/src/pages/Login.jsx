@@ -29,6 +29,7 @@ export default function Login() {
               email: payload.email,
               role: payload.role,
               profileCompleted: payload.profileCompleted,
+              profileImageUrl: payload.profileImageUrl || "",
             }
           : null;
 

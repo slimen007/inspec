@@ -14,6 +14,12 @@ public class TeacherProfileRequest {
     @NotBlank(message = "Last name is required")
     private String lastName;
 
+    @NotBlank(message = "Phone number is required")
+    private String phone;
+
+    @NotBlank(message = "Language is required")
+    private String language;
+
     @NotNull(message = "Subject is required")
     private Subject subject;
 
